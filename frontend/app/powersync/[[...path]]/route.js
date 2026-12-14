@@ -12,10 +12,30 @@ const POWERSYNC = process.env.POWERSYNC_URL || 'http://localhost:8080';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
+// Build the upstream URL from POWERSYNC first, then set the path. Next.js
+// decodes catch-all segments, so joining them into `new URL(path, base)` lets
+// a segment of `//host` replace the upstream origin. Encoding each segment
+// keeps `/` inside the path, and the origin check rejects anything else.
+function upstreamUrl(segments, search) {
+  const dest = new URL(POWERSYNC);
+  const origin = dest.origin;
+  // Drop empty segments. A decoded `%2F` arrives as "" and would otherwise
+  // rebuild a leading "//", which the URL parser reads as a new host.
+  const parts = (segments || []).filter((segment) => segment !== '');
+  dest.pathname = `/${parts.map((segment) => encodeURIComponent(segment)).join('/')}`;
+  dest.search = search;
+  if (dest.origin !== origin) {
+    return null;
+  }
+  return dest;
+}
+
 async function proxy(request, { params }) {
   const { path } = await params;
-  const destUrl = new URL(`/${(path || []).join('/')}`, POWERSYNC);
-  destUrl.search = new URL(request.url).search;
+  const destUrl = upstreamUrl(path, new URL(request.url).search);
+  if (!destUrl) {
+    return new Response('invalid path', { status: 400 });
+  }
 
   const headers = new Headers(request.headers);
   headers.delete('host');
