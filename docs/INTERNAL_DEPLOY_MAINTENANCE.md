@@ -223,25 +223,26 @@ PowerSync is **not built** — the Drone step sets `image.repository` +
 
 ### Backend env
 
-| Key                      | Staging                                         | Production                       | Notes                                                                                                                                        |
-| ------------------------ | ----------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STORAGE_PROVIDER`       | `s3`                                            | `s3`                             | Object store on; frames → `industry-solutions-demos` `.../uploads/`, 3-mo retention (object + doc), samples served via `/api/sample-shelves` |
-| `CV_PROVIDER`            | `grove`                                         | `grove`                          | Cloud vision backend (local uses `ollama`)                                                                                                   |
-| `GROVE_BASE_URL`         | `https://ai-gateway.corp.mongodb.com/openai/v1` | same                             | Grove **new AI Gateway** (OpenAI-compatible); Bearer auth                                                                                    |
-| `GROVE_MODEL`            | `gpt-5.5`                                       | `gpt-5.5`                        | Primary vision model (env-overridable; confirm via `/openai/v1/models`)                                                                      |
-| `GROVE_FALLBACK_MODEL`   | `gpt-4o`                                        | `gpt-4o`                         | Auto-fallback on failure                                                                                                                     |
-| `GROVE_API_KEY`          | from secret                                     | from secret                      | Grove **gateway key** (new gateway), key in `retail-stock-take`                                                                              |
-| `RETENTION_DAYS`         | `7`                                             | `30`                             | Days before docs expire (no-op while photo store off)                                                                                        |
-| `POWERSYNC_PUBLIC_URL`   | `https://…staging.corp.mongodb.com`             | `https://…prod.corp.mongodb.com` | Delivered to browser via `/api/auth/token`                                                                                                   |
-| `POWERSYNC_INTERNAL_URL` | `http://retail-stock-take-powersync-web-app-80` | same                             | In-cluster health probe                                                                                                                      |
-| `MONGODB_URI`            | from secret                                     | from secret                      | Atlas SRV string, key in `retail-stock-take`                                                                                                 |
+| Key                      | Staging                                         | Production                                        | Notes                                                                                                                                        |
+| ------------------------ | ----------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_PROVIDER`       | `s3`                                            | `s3`                                              | Object store on; frames → `industry-solutions-demos` `.../uploads/`, 3-mo retention (object + doc), samples served via `/api/sample-shelves` |
+| `CV_PROVIDER`            | `grove`                                         | `grove`                                           | Cloud vision backend (local uses `ollama`)                                                                                                   |
+| `GROVE_BASE_URL`         | `https://ai-gateway.corp.mongodb.com/openai/v1` | same                                              | Grove **new AI Gateway** (OpenAI-compatible); Bearer auth                                                                                    |
+| `GROVE_MODEL`            | `gpt-5.5`                                       | `gpt-5.5`                                         | Primary vision model (env-overridable; confirm via `/openai/v1/models`)                                                                      |
+| `GROVE_FALLBACK_MODEL`   | `gpt-4o`                                        | `gpt-4o`                                          | Auto-fallback on failure                                                                                                                     |
+| `GROVE_API_KEY`          | from secret                                     | from secret                                       | Grove **gateway key** (new gateway), key in `retail-stock-take`                                                                              |
+| `RETENTION_DAYS`         | `7`                                             | `30`                                              | Days before docs expire (no-op while photo store off)                                                                                        |
+| `POWERSYNC_PUBLIC_URL`   | `https://…staging.corp.mongodb.com`             | `https://…prod.corp.mongodb.com`                  | Delivered to VPN browsers via `/api/auth/token`. In-cluster browsers use `powersync_path` instead (see below).                               |
+| `POWERSYNC_INTERNAL_URL` | `http://retail-stock-take-powersync-web-app`    | `http://retail-stock-take-powersync-prod-web-app` | Backend → PowerSync liveness probe. Ingress services are `<release>-web-app` (no `-80`). Local kind keeps `-80` because `ingress: false`.    |
+| `MONGODB_URI`            | from secret                                     | from secret                                       | Atlas SRV string, key in `retail-stock-take`                                                                                                 |
 
 ### Frontend env
 
-| Key           | Value                                         | Notes                                            |
-| ------------- | --------------------------------------------- | ------------------------------------------------ |
-| `BACKEND_URL` | `http://retail-stock-take-backend-web-app-80` | In-cluster Service name (`<release>-web-app-80`) |
-| `NODE_ENV`    | `production`                                  |                                                  |
+| Key             | Value                                         | Notes                                                                                                                   |
+| --------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `BACKEND_URL`   | `http://retail-stock-take-backend-web-app-80` | Backend has no ingress, so the Service keeps the `-80` suffix                                                           |
+| `POWERSYNC_URL` | `http://retail-stock-take-powersync-web-app`  | Target of the same-origin `/powersync` proxy. Prod uses `…-powersync-prod-web-app`. No `-80`: this Service has ingress. |
+| `NODE_ENV`      | `production`                                  |                                                                                                                         |
 
 ### PowerSync env
 
@@ -375,6 +376,9 @@ kubectl -n industrysolutions exec deploy/retail-stock-take-frontend-web-app -- \
   wget -qO- http://retail-stock-take-backend-web-app-80/api/health
 ```
 
-The in-cluster Service is always `<release>-web-app-80` (web-app chart convention).
-If the backend release name changes, `BACKEND_URL` in `environment/staging-frontend.yaml`
-must be updated to match.
+The web-app chart names a Service `<release>-web-app-<port>` unless that port has
+`ingress: true`, in which case the name is `<release>-web-app` with no port suffix.
+The backend has no ingress, so it stays `…-web-app-80`. PowerSync and the cloud
+frontend have ingress, so they are `…-web-app`. Local kind sets `ingress: false`
+on every service, so local keeps the `-80` names. If a release name changes,
+update `BACKEND_URL` / `POWERSYNC_URL` to match.
