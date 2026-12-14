@@ -104,7 +104,11 @@ A retention reconciler promotes/expires docs and deletes objects past `expires_a
   Claims: `sub`, `iat`, `exp`, `aud="powersync"`, `iss="retail-stock-take"`.
 - **No `NEXT_PUBLIC_*`.** The browser only talks to the frontend origin; Next.js
   proxies `/api/*` to the backend at runtime (`BACKEND_URL`), and the PowerSync
-  WebSocket URL is delivered at runtime by `/api/auth/token` (`POWERSYNC_PUBLIC_URL`).
+  endpoint is delivered at runtime by `/api/auth/token` (`POWERSYNC_PUBLIC_URL`).
+  A browser whose page was served from an in-cluster host (`*-web-app` or
+  `*.svc.cluster.local` — the nightly E2E pod) uses the same-origin
+  `powersync_path` (`/powersync`, proxied to `POWERSYNC_URL`) instead, because
+  the public host redirects that pod to Okta. VPN browsers keep the public URL.
 - Web app is a real PowerSync client; it does NOT write via the SDK upload queue
   (photo uploads go to `/api/inventory/capture`).
 - MongoDB documents: `_id` is a UUID **string** (not ObjectId).

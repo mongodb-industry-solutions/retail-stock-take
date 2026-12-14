@@ -12,3 +12,6 @@ probes:
 env:
   NODE_ENV: production
   BACKEND_URL: http://retail-stock-take-backend-prod-web-app-80
+  # Same-origin /powersync proxy target. Ingress services are `<release>-web-app`
+  # (no port suffix).
+  POWERSYNC_URL: http://retail-stock-take-powersync-prod-web-app
