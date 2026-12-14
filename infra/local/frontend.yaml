@@ -28,8 +28,10 @@ probes:
   path: /
 
 env:
-  # Server-side proxy target (next.config.mjs rewrites /api/* -> here at runtime).
+  # Server-side proxy targets (read at request time, not baked at build).
+  # Local chart values set ingress:false, so Services keep the `-80` suffix.
   BACKEND_URL: http://retail-stock-take-backend-web-app-80
+  POWERSYNC_URL: http://retail-stock-take-powersync-web-app-80
   NODE_ENV: production
 
 resources:

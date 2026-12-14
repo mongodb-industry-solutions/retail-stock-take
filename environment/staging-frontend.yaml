@@ -12,5 +12,8 @@ probes:
   path: /
 env:
   NODE_ENV: production
-  # Server-side proxy target (next.config.mjs rewrites /api/* -> here at runtime).
+  # Server-side proxy target (app/api/[...path]/route.js reads this at runtime).
   BACKEND_URL: http://retail-stock-take-backend-web-app-80
+  # Same-origin /powersync proxy target. Ingress services are `<release>-web-app`
+  # (no port suffix). Local kind keeps the `-80` name — see infra/local/frontend.yaml.
+  POWERSYNC_URL: http://retail-stock-take-powersync-web-app

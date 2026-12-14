@@ -4,6 +4,7 @@ PowerSync auth: RS256 JWT + JWKS endpoint.
 The web client calls POST /api/auth/token to get a token; PowerSync trusts
 those tokens because its `client_auth.jwks_uri` points at GET /api/auth/keys.
 """
+
 import base64
 import logging
 import os
@@ -40,7 +41,9 @@ def load_keys() -> None:
     with open(pub_path, "rb") as f:
         _public_key = serialization.load_pem_public_key(f.read())
 
-    if not isinstance(_private_key, RSAPrivateKey) or not isinstance(_public_key, RSAPublicKey):
+    if not isinstance(_private_key, RSAPrivateKey) or not isinstance(
+        _public_key, RSAPublicKey
+    ):
         raise RuntimeError("JWT keys must be RSA for RS256")
 
     log.info("loaded RS256 keypair: kid=%s alg=%s", _kid, _alg)
@@ -104,7 +107,13 @@ async def issue_token():
         "token": token,
         # Browser-facing PowerSync WebSocket URL, delivered at runtime so the
         # frontend image carries no environment-specific build-time config.
-        "powersync_url": os.environ.get("POWERSYNC_PUBLIC_URL", "http://localhost:8080"),
+        "powersync_url": os.environ.get(
+            "POWERSYNC_PUBLIC_URL", "http://localhost:8080"
+        ),
+        # Same-origin path the frontend proxies to the in-cluster PowerSync
+        # Service. The client uses it only when the page was served from an
+        # in-cluster host (the nightly E2E pod); VPN browsers keep powersync_url.
+        "powersync_path": "/powersync",
         "user_id": operator,
         "expires_at": payload["exp"],
     }
